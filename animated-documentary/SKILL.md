@@ -118,6 +118,13 @@ characters and sets change. Reference: `starter/src/blox/` (`BloxDemo.tsx` + `to
   outline, optional studs), `blockTree`, `blockHouse`, `blockCloud`. Pass the set's light angle to every call so all
   side faces fall on the same side. Look: bright sky, warm key, blue shade, low vignette (see `BloxDemo.tsx`).
 
+Short-video finish (vertical, like Roblox story TikToks): `makeFilm(plan, { w: 1080, h: 1920, bands: 250, words: true })`
+= blurred copies of the frame in a band top + bottom, one big centred word per caption (Rubik Black, colour gradient,
+thick black stroke, pop-in). Per shot: `ctx: { ink: false, dof: 0.45 }` = no outlines (soft 3D-render shading) and a
+blurred background. Close-ups at zoom 2.4-2.6 with the face above the word. Presets: `SUIT` (swept blonde hair, black
+suit), residents `HOODIE`, `BLONDE`, `PINK`; default skin is avatar beige, `NOOB` stays yellow. Reference:
+`blox/BloxStills.tsx`.
+
 ## Rendering without a desktop (cloud / CI)
 
 `node src/engine/render.mjs <Composition>` renders `out/<Composition>.mp4`; `--still=FRAME` writes one PNG; any other

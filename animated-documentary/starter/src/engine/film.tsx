@@ -10,7 +10,8 @@ import { loadFont as loadPaper } from "@remotion/google-fonts/Inter";
 import { loadFont as loadSign } from "@remotion/google-fonts/LondrinaSolid";
 import { loadFont as loadChalk } from "@remotion/google-fonts/CaveatBrush";
 import { loadFont as loadStamp } from "@remotion/google-fonts/SpecialElite";
-import { rgba, AUD, CTX } from "./kit";
+import { loadFont as loadRubik } from "@remotion/google-fonts/Rubik";
+import { rgba, AUD, CTX, pop } from "./kit";
 import { Pen } from "./pen";
 import { drawHisto } from "./rig";
 import { drawBlox } from "./blox";
@@ -18,7 +19,8 @@ import type { Seg, CamK, CActor, Plan } from "./types";
 
 let W = 1920, H = 1080; // set per composition by makeFilm (16:9 default, 1080x1920 for vertical)
 const FONTS = [loadSign("normal", { weights: ["400"], subsets: ["latin"] }), loadChalk("normal", { weights: ["400"], subsets: ["latin"] }),
-  loadStamp("normal", { weights: ["400"], subsets: ["latin"] }), loadPaper("normal", { weights: ["500", "600", "700", "900"], subsets: ["latin"] })];
+  loadStamp("normal", { weights: ["400"], subsets: ["latin"] }), loadPaper("normal", { weights: ["500", "600", "700", "900"], subsets: ["latin"] }),
+  loadRubik("normal", { weights: ["900"], subsets: ["latin", "cyrillic"] })];
 const AUDIT = !!(getInputProps() as { audit?: boolean }).audit;
 const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
 
@@ -99,20 +101,39 @@ const audit = (plan: Plan, f: number) => { const M = 44, sub = plan.SUBS.some((x
     for (const a of ACT) if (x0 < a[2] && x1 > a[0] && y0 < a[3] && y1 > a[1]) console.log(`AUD|${f}|ACTOR|${t.t}`);
     for (const u of AUD) if (u !== t && u.t < t.t && x0 < u.b[2] && x1 > u.b[0] && y0 < u.b[3] && y1 > u.b[1]) console.log(`AUD|${f}|TEXT|${t.t} + ${u.t}`); } };
 
-const render = (g: CanvasRenderingContext2D, plan: Plan, s: Seg, f: number) => {
+/** short-video finish: blurred, zoomed copies of the frame fill a band at the top and bottom */
+const bands = (g: CanvasRenderingContext2D, b: number) => { const C = buf(7), c = C.getContext("2d")!; ID(c); c.drawImage(g.canvas, 0, 0);
+  ID(g); g.save(); g.beginPath(); g.rect(0, 0, W, b); g.rect(0, H - b, W, b); g.clip(); g.filter = "blur(26px) brightness(0.9) saturate(1.15)";
+  g.drawImage(C, -W * 0.25, -H * 0.25, W * 1.5, H * 1.5); g.restore(); };
+const WORD_COL = ["#ffe93a", "#7dff3e", "#46ecff", "#ffffff", "#ffe93a", "#ff5f8f"];
+/** one big centred word per caption: colour gradient, thick black stroke, pops in on its first frames */
+const word = (g: CanvasRenderingContext2D, plan: Plan, f: number) => {
+  const i = plan.SUBS.findIndex((x) => f >= x.at && f < x.end); if (i < 0) return;
+  const t = plan.SUBS[i].text.toUpperCase(), col = WORD_COL[i % WORD_COL.length], k = pop(f, plan.SUBS[i].at, 5);
+  let size = W * 0.095; ID(g); g.save(); g.font = `900 ${size}px "Rubik", sans-serif`;
+  const mw = W * 0.82, tw = g.measureText(t).width; if (tw > mw) { size *= mw / tw; g.font = `900 ${size}px "Rubik", sans-serif`; }
+  g.translate(W / 2, H * 0.5); g.scale(k, k); g.textAlign = "center"; g.textBaseline = "middle"; g.lineJoin = "round";
+  g.shadowColor = "rgba(0,0,0,0.45)"; g.shadowOffsetY = size * 0.08; g.lineWidth = size * 0.2; g.strokeStyle = "#000"; g.strokeText(t, 0, 0); g.shadowColor = "transparent";
+  const gr = g.createLinearGradient(0, -size / 2, 0, size / 2); gr.addColorStop(0, "#ffffff"); gr.addColorStop(0.45, col); gr.addColorStop(1, col);
+  g.fillStyle = gr; g.fillText(t, 0, 0); g.restore(); };
+
+export type FilmOpt = { w?: number; h?: number; /** blurred band height top + bottom (px) */ bands?: number; /** one-word centred captions */ words?: boolean };
+const render = (g: CanvasRenderingContext2D, plan: Plan, s: Seg, f: number, o: FilmOpt) => {
   AUD.length = 0; ACT.length = 0;
   drawScene(g, plan, s, f, camOf(s, f - s.a));
+  if (o.bands) bands(g, o.bands);
+  if (o.words) word(g, plan, f);
   if (AUDIT) audit(plan, f);
 };
 
-export const makeFilm = (plan: Plan, w = 1920, h = 1080): React.FC => () => {
-  W = w; H = h;
+export const makeFilm = (plan: Plan, o: FilmOpt = {}): React.FC => () => {
+  W = o.w ?? 1920; H = o.h ?? 1080;
   const f = useCurrentFrame(), ref = useRef<HTMLCanvasElement>(null);
   const s = plan.SEGS.find((x) => f >= x.a && f < x.b) ?? plan.SEGS[plan.SEGS.length - 1];
   const [ready, setReady] = useState(false);
   useEffect(() => { const h = delayRender("fonts"); Promise.all(FONTS.map((x) => x.waitUntilDone())).then(() => document.fonts.ready).then(() => { setReady(true); continueRender(h); }); }, []);
-  useEffect(() => { if (ready && ref.current) render(ref.current.getContext("2d")!, plan, s, f); }, [f, s, ready]);
-  const sub = plan.SUBS.find((x) => f >= x.at && f < x.end);
+  useEffect(() => { if (ready && ref.current) render(ref.current.getContext("2d")!, plan, s, f, o); }, [f, s, ready]);
+  const sub = o.words ? undefined : plan.SUBS.find((x) => f >= x.at && f < x.end);
   return (
     <AbsoluteFill style={{ background: "#000" }}>
       <canvas ref={ref} width={W} height={H} style={{ width: "100%", height: "100%" }} />

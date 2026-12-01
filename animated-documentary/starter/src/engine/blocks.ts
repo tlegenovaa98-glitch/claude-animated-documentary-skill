@@ -3,18 +3,20 @@
 // Side faces sit on the side AWAY from the key light, so pass the set's light angle (Seg.light / SetDef.light).
 import type { Pen } from "./pen";
 import { mix, shade } from "./pen";
-import { rrect, rect, rgba } from "./kit";
+import { rrect, rect, rgba, CTX } from "./kit";
 
 type P2 = [number, number];
 export const BINK = "#0e0e12";
 export const WARM = "#fff1c8", COOL = "#2f4fae";
+/** outline colour: black, or invisible when the shot sets ctx.ink = false (soft "3D render" finish) */
+export const OL = () => (CTX.ink === false ? "rgba(0,0,0,0)" : BINK);
 /** line width that is exactly `px` screen pixels whatever the camera zoom / actor scale */
 export const px = (p: Pen, n = 3) => { const m = p.g.getTransform(); return n / (Math.hypot(m.a, m.b) || 1); };
 /** extrusion vector: up, and sideways away from the light (light = angle the key light comes FROM) */
 export const depth = (light: number, d: number): P2 => [-Math.sign(Math.cos(light) || 1) * d * 0.7, -d];
 
 const fillLine = (p: Pen, pts: P2[], fill: string | CanvasGradient, lw: number) => {
-  const g = p.g; p.path(pts, true); g.fillStyle = fill; g.fill(); g.lineJoin = "round"; g.lineWidth = lw; g.strokeStyle = BINK; g.stroke();
+  const g = p.g; p.path(pts, true); g.fillStyle = fill; g.fill(); g.lineJoin = "round"; g.lineWidth = lw; g.strokeStyle = OL(); g.stroke();
 };
 export type BlkO = { d?: number; light?: number; r?: number; studs?: boolean; gloss?: boolean; lw?: number };
 /** a plastic block x0..x1, y0..y1 (front face), depth d toward the back */
@@ -26,7 +28,7 @@ export const blk = (p: Pen, x0: number, y0: number, x1: number, y1: number, col:
   const sx = dx < 0 ? x0 : x1; fillLine(p, [[sx, y0], [sx + dx, y0 + dy], [sx + dx, y1 + dy], [sx, y1]], side, lw);
   if (o.studs) { const n = Math.max(1, Math.round((x1 - x0) / Math.max(d * 1.6, 1))), w = (x1 - x0) / n, g = p.g;
     for (let i = 0; i < n; i++) { const cx = x0 + w * (i + 0.5) + dx * 0.5, cy = y0 + dy * 0.5;
-      g.beginPath(); g.ellipse(cx, cy - d * 0.12, w * 0.3, Math.abs(dy) * 0.22, 0, 0, 7); g.fillStyle = mix(top, WARM, 0.3); g.fill(); g.lineWidth = lw * 0.7; g.strokeStyle = BINK; g.stroke(); } }
+      g.beginPath(); g.ellipse(cx, cy - d * 0.12, w * 0.3, Math.abs(dy) * 0.22, 0, 0, 7); g.fillStyle = mix(top, WARM, 0.3); g.fill(); g.lineWidth = lw * 0.7; g.strokeStyle = OL(); g.stroke(); } }
   const r = o.r ?? 0, front = r > 0 ? rrect(x0, y0, x1, y1, r) : rect(x0, y0, x1, y1);
   const gr = p.g.createLinearGradient(x0, y0, x0, y1); gr.addColorStop(0, mix(col, WARM, 0.1)); gr.addColorStop(1, mix(col, COOL, 0.12));
   fillLine(p, front, gr, lw);
