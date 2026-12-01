@@ -16,7 +16,7 @@ import { drawHisto } from "./rig";
 import { drawBlox } from "./blox";
 import type { Seg, CamK, CActor, Plan } from "./types";
 
-const W = 1920, H = 1080;
+let W = 1920, H = 1080; // set per composition by makeFilm (16:9 default, 1080x1920 for vertical)
 const FONTS = [loadSign("normal", { weights: ["400"], subsets: ["latin"] }), loadChalk("normal", { weights: ["400"], subsets: ["latin"] }),
   loadStamp("normal", { weights: ["400"], subsets: ["latin"] }), loadPaper("normal", { weights: ["500", "600", "700", "900"], subsets: ["latin"] })];
 const AUDIT = !!(getInputProps() as { audit?: boolean }).audit;
@@ -37,7 +37,7 @@ const apply = (g: CanvasRenderingContext2D, c: CamK, par: number) => {
   g.translate(-(960 + (c.x - 960) * d), -(540 + (c.y - 540) * d));
 };
 const bufs: HTMLCanvasElement[] = [];
-const buf = (i: number, w = W, h = H) => bufs[i] ?? (bufs[i] = Object.assign(document.createElement("canvas"), { width: w, height: h }));
+const buf = (i: number, w = W, h = H) => (bufs[i]?.width === w && bufs[i].height === h ? bufs[i] : (bufs[i] = Object.assign(document.createElement("canvas"), { width: w, height: h })));
 const ID = (g: CanvasRenderingContext2D) => g.setTransform(1, 0, 0, 1, 0, 0);
 const ACT: [number, number, number, number][] = [];
 
@@ -63,15 +63,23 @@ const drawScene = (g: CanvasRenderingContext2D, plan: Plan, s: Seg, fr: number, 
   for (const k of Object.keys(CTX)) delete CTX[k]; Object.assign(CTX, s.ctx ?? {});
   const cast = plan.cast(s, f, fr);
   ID(g); g.fillStyle = s.bg; g.fillRect(0, 0, W, H);
+  // depth of field (ctx.dof): layers behind the character plane are drawn into a buffer (consecutive layers with the
+  // same depth share it, so shadows still land on their ground) and blurred once when the depth changes
+  const dof = (s.ctx?.dof as number) ?? 0, LB = buf(6), lb = LB.getContext("2d")!; let cur = 0;
+  const flush = () => { if (cur > 0) { ID(g); g.filter = `blur(${cur}px)`; g.drawImage(LB, 0, 0); g.filter = "none"; } cur = 0; };
   for (const Lr of s.set) {
-    g.save(); apply(g, c, Lr.par);
-    if (Lr.draw) Lr.draw(new Pen(g), f);
+    const bl = dof && Lr.par < 1 ? +(dof * (1 - Lr.par) * 200).toFixed(1) : 0;
+    if (bl !== cur) { flush(); if (bl > 0) { ID(lb); lb.clearRect(0, 0, W, H); } cur = bl; }
+    const t = bl > 0 ? lb : g;
+    t.save(); apply(t, c, Lr.par);
+    if (Lr.draw) Lr.draw(new Pen(t), f);
     if (Lr.cast) for (const a of cast) if (a.slot === Lr.cast) {
-      if (!a.noShadow) { g.save(); g.globalCompositeOperation = "multiply"; g.filter = "blur(8px)"; g.fillStyle = "rgba(30,22,44,0.5)"; g.beginPath(); g.ellipse(a.x, a.y - a.h * 0.02, a.h * 0.17, a.h * 0.03, 0, 0, 7); g.fill(); g.restore(); }
-      drawActor(g, a, s);
+      if (!a.noShadow) { t.save(); t.globalCompositeOperation = "multiply"; t.filter = "blur(8px)"; t.fillStyle = "rgba(30,22,44,0.5)"; t.beginPath(); t.ellipse(a.x, a.y - a.h * 0.02, a.h * 0.17, a.h * 0.03, 0, 0, 7); t.fill(); t.restore(); }
+      drawActor(t, a, s);
     }
-    g.restore(); g.filter = "none"; g.globalCompositeOperation = "source-over"; g.globalAlpha = 1;
+    t.restore(); t.filter = "none"; t.globalCompositeOperation = "source-over"; t.globalAlpha = 1;
   }
+  flush();
   // screen-space light: shadow pool away from the key, vignette, key glow, bloom, grade
   ID(g); const kx = L.kx * W, ky = L.ky * H, RM = Math.max(W, H), Rm = Math.min(W, H);
   g.globalCompositeOperation = "multiply"; let gr = g.createRadialGradient(W - kx, H - ky, 0, W - kx, H - ky, RM * 0.95);
@@ -97,7 +105,8 @@ const render = (g: CanvasRenderingContext2D, plan: Plan, s: Seg, f: number) => {
   if (AUDIT) audit(plan, f);
 };
 
-export const makeFilm = (plan: Plan): React.FC => () => {
+export const makeFilm = (plan: Plan, w = 1920, h = 1080): React.FC => () => {
+  W = w; H = h;
   const f = useCurrentFrame(), ref = useRef<HTMLCanvasElement>(null);
   const s = plan.SEGS.find((x) => f >= x.a && f < x.b) ?? plan.SEGS[plan.SEGS.length - 1];
   const [ready, setReady] = useState(false);
