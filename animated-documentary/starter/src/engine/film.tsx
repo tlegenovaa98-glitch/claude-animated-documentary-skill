@@ -13,6 +13,7 @@ import { loadFont as loadStamp } from "@remotion/google-fonts/SpecialElite";
 import { rgba, AUD, CTX } from "./kit";
 import { Pen } from "./pen";
 import { drawHisto } from "./rig";
+import { drawBlox } from "./blox";
 import type { Seg, CamK, CActor, Plan } from "./types";
 
 const W = 1920, H = 1080;
@@ -43,7 +44,7 @@ const ACT: [number, number, number, number][] = [];
 const drawActor = (g: CanvasRenderingContext2D, a: CActor, s: Seg) => {
   const sc = a.h / 1000, m = g.getTransform(), L = s.look;
   const A = buf(1), ag = A.getContext("2d")!; ID(ag); ag.clearRect(0, 0, W, H); ag.setTransform(m); ag.translate(a.x - 300 * sc, a.y - 975 * sc); ag.scale(sc, sc);
-  drawHisto(new Pen(ag), a.o, a.op);
+  if ("blox" in a.o) drawBlox(new Pen(ag), a.o, a.op); else drawHisto(new Pen(ag), a.o, a.op);
   const px = a.x, py = a.y - a.h * 0.5, cx = m.a * px + m.c * py + m.e, cy = m.b * px + m.d * py + m.f, r = a.h * 0.5 * Math.hypot(m.a, m.b);
   const dx = L.kx * W - cx, dy = L.ky * H - cy, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d;
   { const hw = a.h * 0.17 * Math.hypot(m.a, m.b), top = m.b * px + m.d * (a.y - a.h * 0.92) + m.f, bot = m.b * px + m.d * a.y + m.f; ACT.push([cx - hw, top, cx + hw, bot]); }

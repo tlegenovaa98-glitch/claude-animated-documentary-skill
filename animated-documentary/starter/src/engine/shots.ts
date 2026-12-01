@@ -1,7 +1,8 @@
 // Shot-plan helpers. You write a film as a list of SHOTS: which set, when it starts, where the camera goes, what the
 // set's switches are, and who stands where. These helpers turn that into the Seg list the compositor needs.
 import type { CActor, K5, Seg, SetDef, Plan, Sub } from "./types";
-import type { HOutfit, HOpts } from "./rig";
+import type { HOutfit, HOpts, HExpr } from "./rig";
+import type { BOutfit } from "./blox";
 
 export type K4 = [number, number, number, number];
 /** camera position: x, y (world px, 960/540 = centre), zoom (1 = the whole 1920x1080 set), roll in degrees */
@@ -21,9 +22,11 @@ const hh = (i: number, s = 0) => { const x = Math.sin(i * 127.1 + s * 311.7) * 4
 export const blinkAt = (f: number, who: number) => { let s = Math.round(-50 * hh(who, 9));
   for (let n = 0; s <= f && n < 900; n++) { const k = f - s; if (k >= 0 && k < 4) return [0.5, 1, 1, 0.5][k]; s += Math.round(18 + 54 * hh(who * 31 + n, 13)); } return 0; };
 /** place a character: slot = cast layer name in the set, (x, y) = where the feet are, h = height in px */
-export const act = (slot: string, o: HOutfit, x: number, y: number, h: number, s: Seg, op: HOpts = {}): CActor =>
+export const act = (slot: string, o: HOutfit | BOutfit, x: number, y: number, h: number, s: Seg, op: HOpts = {}): CActor =>
   ({ slot, o, x, y, h, op: { light: s.light, rim: 0.7, key: s.look.key, look: 0, ...op } });
 
+/** emotion track: [frame, expr] keys in time order; each snap lands `lead` (0-3) frames BEFORE its frame, e.g. W("l03","wood") */
+export const exprAt = (f: number, keys: [number, HExpr][], lead = 2): HExpr => { let e = keys[0][1]; for (const [at, x] of keys) if (f >= at - lead) e = x; return e; };
 export type CastFn = (f: number, s: Seg) => CActor[];
 export type Shot = { set: string; a: number; from?: K4; to?: K4; ctx?: Record<string, unknown>; cast?: CastFn; grade?: string };
 const WIDE = P(960, 540, 1.0), PUSH = P(960, 535, 1.07);

@@ -3,6 +3,7 @@
 // filmed for a span of frames with one slow camera move. A PLAN is the whole film.
 import type { Pen } from "./pen";
 import type { HOutfit, HOpts } from "./rig";
+import type { BOutfit } from "./blox";
 
 export type Layer = { par: number; draw?: (p: Pen, f: number) => void; cast?: string };
 /** scene light: amb/shade tint characters (lit side / far side), key = light colour coming from screen point (kx, ky)
@@ -13,7 +14,7 @@ export const LK = (amb: string, shade: string, key: string, kx: number, ky: numb
 export type K5 = [number, number, number, number, number];
 export type CamK = { x: number; y: number; z: number; r: number };
 /** a character placed in a set: slot = which cast layer, x/y = feet position in world units, h = height in px */
-export type CActor = { slot: string; o: HOutfit; op: HOpts; x: number; y: number; h: number; noShadow?: boolean };
+export type CActor = { slot: string; o: HOutfit | BOutfit; op: HOpts; x: number; y: number; h: number; noShadow?: boolean };
 export type Seg = {
   id: string; a: number; b: number; set: Layer[]; bg: string; light: number; look: Look; keys: K5[];
   /** per-shot switches the set's draw code reads from CTX (event frames are shot-local) */

@@ -102,6 +102,28 @@ Study `src/demo/office.ts` and `src/demo/street.ts` before writing any set: that
 10. **QA.** Pull a contact sheet (`ffmpeg -i out/episode.mp4 -vf fps=1/3,scale=480:-1,tile=6x6 out/sheet.jpg`) and
     look for black frames, frozen shots, text off its board. Fix, re-render, deliver with a title that says the payoff.
 
+## Block style (Roblox-like R6, optional)
+
+Use it when the user asks for a "Roblox style" / block-character video. Same engine, pipeline and rules; only the
+characters and sets change. Reference: `starter/src/blox/` (`BloxDemo.tsx` + `town.ts`).
+
+- Characters: `drawBlox` in `engine/blox.ts`, picked automatically when the outfit has `blox: true`. Presets: `NOOB`
+  (yellow skin, blue torso, green legs), `BACON` (messy brown hair, black open jacket), `ADMIN` (black suit, red tie,
+  glowing red eyes, crown). Square yellow head with slightly rounded corners, box torso / arms / legs, no fingers,
+  3px black outline at any zoom. Same `HOpts` as the capsule rig (`expr`, `talk`, `blink`, `look`, `mode`, `phase`,
+  `l`/`r` arm targets, `lean`, `bounce`, `shake`).
+- Face decals SNAP to a new emotion, never tween. Time the snap 0-3 frames before the punch word:
+  `expr: exprAt(f + s.a, [[0, "smug"], [W("l03", "ban"), "shock"]])` (default lead 2 frames; `f + s.a` = film frame).
+- World: `engine/blocks.ts` - `blk` (plastic block: warm top face, blue shaded side away from the light, gloss, 3px
+  outline, optional studs), `blockTree`, `blockHouse`, `blockCloud`. Pass the set's light angle to every call so all
+  side faces fall on the same side. Look: bright sky, warm key, blue shade, low vignette (see `BloxDemo.tsx`).
+
+## Rendering without a desktop (cloud / CI)
+
+`node src/engine/render.mjs <Composition>` renders `out/<Composition>.mp4`; `--still=FRAME` writes one PNG; any other
+flag (`--scale=0.5`, `--props='{"audit":true}'`, `--frames=0-2999`) goes to Remotion. It uses a preinstalled
+chrome-headless-shell when it finds one (or `CHROME=/path`) and routes the browser through `HTTPS_PROXY` when set.
+
 ## Gotchas
 
 - `F.*` fonts load from Google Fonts at render time; the compositor waits for them. Renders need internet once.
